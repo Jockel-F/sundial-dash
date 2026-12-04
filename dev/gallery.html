@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sundial-dash – Icon-Galerie</title>
+<style>
+  body { margin: 0; padding: 24px; background: #05060f; font-family: system-ui, sans-serif; color: #e6eaff; }
+  h1 { font-size: 20px; font-weight: 500; margin: 0 0 4px; }
+  p { margin: 0 0 20px; color: #8f9bd6; font-size: 14px; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+  .bar button { background: none; color: #c9d2ff; border: 1px solid rgba(111,134,255,.4); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  .bar button.on { border-color: #ff8a65; color: #ff8a65; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+  .cell { background: rgba(11,13,28,.55); border: 1px solid rgba(111,134,255,.16); border-radius: 22px; padding: 4px 4px 10px; }
+  body.light { background: #eceff8; color: #1c2140; }
+  body.light p { color: #5b6490; }
+  body.light .cell { background: transparent; border-color: transparent; }
+  body.light .cell small { color: #3f55c8; }
+  #mockbar { margin-top: 24px; align-items: center; font-size: 13px; color: #8f9bd6; }
+  #calls { font: 12px/1.5 ui-monospace, monospace; color: #c9d2ff; background: rgba(11,13,28,.55); border: 1px solid rgba(111,134,255,.16); border-radius: 12px; padding: 8px 12px; min-height: 3em; max-height: 14em; overflow: auto; }
+  body.light #calls { background: #fff; color: #1c2140; }
+  .cell small { display: block; text-align: center; font-size: 11px; color: #7ee0ff; margin-top: 4px; }
+</style>
+</head>
+<body>
+<h1>sundial-dash – Icon-Galerie</h1>
+<p>Klick auf eine Kachel wechselt den simulierten Zustand. Die Darstellung kommt aus <code>dist/sundial-dash.js</code> (erst <code>npm run build</code>) mit einem Mock-hass. Licht-Kacheln lassen sich waagerecht ziehen; die Service-Aufrufe stehen unter der Kachelliste.</p>
+<div class="bar" id="bar"></div>
+<div class="bar" id="themebar"></div>
+<div class="grid" id="grid"></div>
+<div class="bar" id="mockbar"><label><input type="checkbox" id="failcalls"> Aufruf schlägt fehl</label><span>Service-Aufrufe (Mock-HA, nach 300 ms angewendet):</span></div>
+<div id="calls"></div>
+
+<script src="../dist/sundial-dash.js"></script>
+<script src="mock-ha.js"></script>
+<script src="scenes.js"></script>
+<script src="scenes/manifest.js"></script>
+<script src="scenes/cover.js"></script>
+<script src="scenes/fan.js"></script>
+<script src="scenes/vacuum.js"></script>
+<script src="scenes/lock.js"></script>
+<script src="scenes/door.js"></script>
+<script src="scenes/motion.js"></script>
+<script src="scenes/smoke.js"></script>
+<script src="scenes/dishwasher.js"></script>
+<script src="scenes/leak.js"></script>
+<script src="scenes/battery.js"></script>
+<script src="scenes/camera.js"></script>
+<script src="scenes/aircon.js"></script>
+<script src="scenes/light-ct.js"></script>
+<script src="scenes/light-ceiling.js"></script>
+<script src="scenes/light-floor.js"></script>
+<script src="scenes/light-desk.js"></script>
+<script src="scenes/light-strip.js"></script>
+<script src="scenes/light-spot.js"></script>
+<script src="scenes/light-tree.js"></script>
+<script src="scenes/tv-variants.js"></script>
+<script src="scenes/media-variants.js"></script>
+<script src="scenes/plug-variants.js"></script>
+<script src="scenes/cover-garage.js"></script>
+<script src="scenes/printer.js"></script>
+<script src="scenes/sprinkler.js"></script>
+<script src="scenes/pool.js"></script>
+<script src="scenes/mower.js"></script>
+<script src="scenes/charger.js"></script>
+<script src="scenes/solar.js"></script>
+<script src="scenes/drag-light.js"></script>
+<script src="scenes/drag-climate.js"></script>
+<script src="scenes/drag-cover.js"></script>
+<script src="scenes/drag-fan.js"></script>
+<script>
+const iso = (d) => { const t = new Date(); t.setDate(t.getDate() + d); return t.toISOString().slice(0, 10); };
+const binAttrs = (d) => ({ [iso(d)]: 'Abholung', [iso(d + 14)]: 'Abholung' });
+
+const { SCENES, BIN_COLORS, VARIANTS } = globalThis.SD_SCENES;
+const THEMES = customElements.get('sundial-dash-icon-card').themes;
+let theme = THEMES[0];
+let variant = VARIANTS[0];
+
+/* Szenen-States -> Mock-HA (dev/mock-ha.js); onCall bekommt nach 300 ms die States mit angewendetem Aufruf */
+function mkHass(states, onCall) {
+  const s = { 'input_select.var': { state: variant, attributes: {} } };
+  for (const [id, v] of Object.entries(states)) s[id] = { entity_id: id, state: v[0], attributes: v[1] || {} };
+  return SD_MOCK_HA.mkHass(s, onCall);
+}
+document.getElementById('failcalls').onchange = (e) => { SD_MOCK_HA.fail = e.target.checked; };
+
+function build() {
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  const scenes = [...SCENES, ...BIN_COLORS.map(([c, n]) => ({
+    cfg: { icon: 'bin', entity: 'sensor.bin_' + c, color: c, name: n, variant_entity: 'input_select.var' },
+    states: [['morgen', { ['sensor.bin_' + c]: ['x', binAttrs(1)] }], ['heute', { ['sensor.bin_' + c]: ['x', binAttrs(0)] }], ['in 6 Tagen', { ['sensor.bin_' + c]: ['x', binAttrs(6)] }]],
+  })), ...globalThis.SD_SCENE_PARTS];
+  for (const sc of scenes) {
+    const cell = document.createElement('div'); cell.className = 'cell';
+    const card = document.createElement('sundial-dash-icon-card');
+    card.setConfig({ type: 'custom:sundial-dash-icon-card', theme, ...sc.cfg });
+    const lab = document.createElement('small');
+    let i = 0, dragged = false;
+    const answer = (next) => { card.hass = SD_MOCK_HA.mkHass(next, answer); };
+    const apply = () => { card.hass = mkHass(sc.states[i][1], answer); lab.textContent = sc.states[i][0]; };
+    /* nach einem Ziehen (Event sd-drag) den folgenden click verschlucken, sonst Zustand weiterschalten */
+    card.addEventListener('sd-drag', (e) => { if (e.detail.phase === 'end') dragged = true; });
+    cell.addEventListener('pointerdown', () => { dragged = false; }, true);
+    cell.addEventListener('click', (e) => { e.stopPropagation(); if (dragged) { dragged = false; return; } i = (i + 1) % sc.states.length; apply(); }, true);
+    cell.append(card, lab); grid.append(cell); apply();
+  }
+}
+
+const bar = document.getElementById('bar');
+VARIANTS.forEach((v) => {
+  const b = document.createElement('button'); b.textContent = 'Tonne: ' + v; if (v === variant) b.className = 'on';
+  b.onclick = () => { variant = v; [...bar.children].forEach((x) => x.classList.toggle('on', x === b)); build(); };
+  bar.append(b);
+});
+const tbar = document.getElementById('themebar');
+function sdSetTheme(t) {
+  theme = t; document.body.classList.toggle('light', t === 'flat-light');
+  [...tbar.children].forEach((x) => x.classList.toggle('on', x.dataset.theme === t));
+  build();
+}
+window.sdSetTheme = sdSetTheme;
+THEMES.forEach((t) => {
+  const b = document.createElement('button'); b.textContent = 'Theme: ' + t; b.dataset.theme = t; if (t === theme) b.className = 'on';
+  b.onclick = () => sdSetTheme(t);
+  tbar.append(b);
+});
+build();
+</script>
+</body>
+</html>
